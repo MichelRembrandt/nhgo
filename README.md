@@ -84,10 +84,40 @@ The server is stateless: each `POST /mcp` request gets its own server and transp
 claude mcp add --transport http nhgo http://127.0.0.1:3000/mcp
 ```
 
+### Protecting the HTTP endpoint
+
+Set `MCP_AUTH_TOKEN` before exposing the server beyond localhost (for example through a Cloudflare Tunnel). It must be at least 32 characters:
+
+```sh
+export MCP_AUTH_TOKEN=$(openssl rand -hex 32)
+npm run http
+```
+
+With a token set, a request is accepted in one of two ways:
+
+| Client | URL | Credential |
+| --- | --- | --- |
+| claude.ai custom connector | `https://your-host/mcp/<token>` | Token in the path |
+| Claude Code and other clients that can send headers | `https://your-host/mcp` | `Authorization: Bearer <token>` |
+
+```sh
+claude mcp add --transport http nhgo https://your-host/mcp --header "Authorization: Bearer $MCP_AUTH_TOKEN"
+```
+
+Anything else gets a plain `404`, with no `WWW-Authenticate` header, so Claude treats the server as one without OAuth instead of trying to sign in. Without `MCP_AUTH_TOKEN` the endpoint is open and the server prints a warning.
+
+Treat the connector URL like a password: anyone who has it can use the server. To revoke access, change the token and update the connector.
+
 ### MCP Inspector
 
 ```sh
 npx @modelcontextprotocol/inspector node build/index.js
+```
+
+## Tests
+
+```sh
+npm test
 ```
 
 ## Project structure
@@ -95,7 +125,9 @@ npx @modelcontextprotocol/inspector node build/index.js
 ```
 src/
   index.ts    # Entry point: connects the server to a stdio transport
-  http.ts     # Entry point: serves the MCP server over Streamable HTTP (Express)
+  http.ts     # Entry point: serves the MCP server over Streamable HTTP
+  app.ts      # Express app and routes for the HTTP transport
+  auth.ts     # MCP_AUTH_TOKEN check (path segment or bearer header)
   server.ts   # Builds the MCP server and registers the tools
   nhgo.ts     # Builds the kanji breakdown prompt
   jisho.ts    # Jisho API client
