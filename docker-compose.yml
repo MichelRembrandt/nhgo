@@ -1,0 +1,24 @@
+services:
+  nhgo:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Shared secret for /mcp (see README). Leave empty only for testing.
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:-}
+      # AnkiConnect on the Beelink itself (see README, "Anki").
+      ANKI_CONNECT_URL: ${ANKI_CONNECT_URL:-http://host.docker.internal:8765}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Only reachable from the Beelink itself, for testing. The tunnel
+    # talks to the container over the compose network, not this port.
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in .env}
+    depends_on:
+      - nhgo

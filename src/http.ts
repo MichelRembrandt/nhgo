@@ -18,7 +18,17 @@ app.post("/mcp", async (req, res) => {
     await transport.handleRequest(req, res, req.body);
 });
 
+// Stateless server: no SSE stream (GET) and no sessions to end (DELETE).
+app.all("/mcp", (_req, res) => {
+    res.status(405).set("Allow", "POST").json({
+        jsonrpc: "2.0",
+        error: { code: -32000, message: "Method not allowed." },
+        id: null,
+    });
+});
+
 const port = Number(process.env.PORT ?? 3000);
-app.listen(port, "127.0.0.1", () =>
-    console.error(`MCP listening on http://127.0.0.1:${port}/mcp`)
+const host = process.env.HOST ?? "127.0.0.1";
+app.listen(port, host, () =>
+    console.error(`MCP listening on http://${host}:${port}/mcp`)
 );
