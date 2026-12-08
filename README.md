@@ -134,12 +134,6 @@ Treat the connector URL like a password: anyone who has it can use the server. T
 npx @modelcontextprotocol/inspector node build/index.js
 ```
 
-## Tests
-
-```sh
-npm test
-```
-
 ## Project structure
 
 ```
