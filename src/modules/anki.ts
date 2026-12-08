@@ -1,3 +1,5 @@
+import { highlightFurigana } from "./furigana.js";
+
 const ANKI_CONNECT_URL = process.env.ANKI_CONNECT_URL ?? "http://127.0.0.1:8765";
 const ANKI_CONNECT_VERSION = 6;
 
@@ -118,7 +120,6 @@ export function ensureModel(): Promise<void> {
 
 const escapeHtml = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Wraps the first occurrence of one of `words` in <b>, which the card CSS colours blue. */
 function highlight(text: string, words: string[]): string {
@@ -142,24 +143,6 @@ function checkFurigana(furiganaName: string, furigana: string, plainName: string
         throw new Error(`${furiganaName} has no readings. Put the reading of every kanji in brackets ` +
             `after it, with a space before the kanji, e.g. "毎日[まいにち] 勉強[べんきょう]する".`);
     }
-}
-
-/**
- * Same as highlight, but for Anki furigana text such as "スポーツはあまり 好[す]きじゃない".
- * Each character of the word may be followed by a [reading] and preceded by a space.
- */
-function highlightFurigana(text: string, words: string[]): string {
-    for (const word of words) {
-        if (!word) continue;
-        const pattern = [...word].map((c) => escapeRe(c) + "(?:\\[[^\\]]*\\])?").join(" ?");
-        const m = new RegExp(`( ?)(${pattern})`).exec(text);
-        if (m) {
-            // The leading space only marks where a reading starts; <b> does that job now,
-            // and keeping it would render as a visible gap.
-            return `${text.slice(0, m.index)}<b>${m[2]}</b>${text.slice(m.index + m[0].length)}`;
-        }
-    }
-    return text;
 }
 
 // ---------------------------------------------------------------------------
@@ -242,7 +225,7 @@ export async function addCard(
     const targets = [sentenceWordForm ? escapeHtml(sentenceWordForm) : "", word, alt];
     const plainSentence = sentence ? highlight(escapeHtml(sentence), targets) : "";
     const furiSentence = sentenceFurigana
-        ? highlightFurigana(escapeHtml(sentenceFurigana), targets)
+        ? highlightFurigana(escapeHtml(sentenceFurigana), targets, escapeHtml(wordFurigana))
         : plainSentence;
 
     const fields: Record<(typeof MODEL_FIELDS)[number], string> = {
