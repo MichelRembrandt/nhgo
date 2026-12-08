@@ -1,7 +1,7 @@
 {
   "name": "nhgo",
   "version": "1.0.0",
-  "description": "MCP server for studying Japanese: kanji breakdown prompts, Jisho lookups and Anki flashcards",
+  "description": "MCP server for studying Japanese: Jisho lookups, styled Anki flashcards and Anki note management",
   "main": "build/index.js",
   "scripts": {
     "build": "tsc",

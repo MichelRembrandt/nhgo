@@ -29,44 +29,13 @@ export function buildServer() {
         async ({ word }) => text(JSON.stringify(await fetchJisho(word)))
     );
 
-    // server.registerTool(
-    //     'kanji_by_jlpt',
-    //     {
-    //         title: 'List kanji by JLPT level',
-    //         description: 'List all kanji for a JLPT level (N5 to N1) using kanjiapi.dev',
-    //         inputSchema: {
-    //             level: z.number().int().min(1).max(5)
-    //                 .describe('JLPT level as an integer from 1 (N1, hardest) to 5 (N5, easiest)')
-    //         },
-    //         annotations: {
-    //             readOnlyHint: true
-    //         }
-    //     },
-    //     async ({ level }) => text((await fetchKanjiByJlpt(level)).join(''))
-    // );
-
-    // server.registerTool(
-    //     'kanji_info',
-    //     {
-    //         title: 'Get kanji info',
-    //         description: 'Get readings, JLPT level, grade and meanings for every kanji in a text using kanjiapi.dev',
-    //         inputSchema: {
-    //             text: z.string().min(1).max(50)
-    //                 .describe('Japanese text; info is returned for each distinct kanji it contains')
-    //         },
-    //         annotations: {
-    //             readOnlyHint: true
-    //         }
-    //     },
-    //     async ({ text: input }) => text((await getKanjiInfo(input)).join('\n'))
-    // );
-
     server.registerTool(
         'add_to_anki',
         {
             title: 'Add card to anki',
             description: 'Add a flash card with a japanese phrase or word to the specified anki deck. ' +
-                'Always provide furigana: wordFurigana for the word, and sentenceFurigana whenever you give a sentence.',
+                'Always provide furigana: wordFurigana for the word, and sentenceFurigana whenever you give a sentence. ' +
+                'When the word appears conjugated or otherwise changed in the sentence, also give sentenceWordForm.',
             inputSchema: {
                 deck: z.string().min(1).max(20)
                     .describe('Title of the deck the card will be added to'),
@@ -96,6 +65,12 @@ export function buildServer() {
                     'where every kanji (group) is followed by its hiragana reading in square brackets and preceded by a space, ' +
                     'e.g. "スポーツはあまり 好[す]きじゃありません。" or "私[わたし]は 日本語[にほんご]を 勉強[べんきょう]する". ' +
                     'Removing the brackets and spaces must give back exactly the sentence. Shown on the back of the card'
+                ),
+                sentenceWordForm: z.string().min(1).max(40).optional().describe(
+                    'The word exactly as it is written in the sentence, used to highlight it there. ' +
+                    'Provide it whenever the sentence uses a different form than the japanese field, ' +
+                    'e.g. "行いました" for 行う, "植えて" for 植える, "高かった" for 高い. Must appear verbatim in the sentence. ' +
+                    'Can be left out when the word appears unchanged'
                 ),
                 sentenceTranslation: z.string().min(1).max(300).optional().describe(
                     'Include if a sentence was provided. Shown on the back of the card'
