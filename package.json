@@ -5,7 +5,8 @@
   "main": "build/index.js",
   "scripts": {
     "build": "tsc",
-    "http": "tsx src/http.ts"
+    "http": "tsx src/http.ts",
+    "test": "node --import tsx --test src/modules/*.test.ts"
   },
   "keywords": [],
   "author": "",

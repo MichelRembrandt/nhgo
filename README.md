@@ -35,7 +35,7 @@ It runs over stdio or Streamable HTTP and is written in TypeScript.
 | `sentenceTranslation` | with `sentence` | back | `We held the ceremony.` |
 | `notes` | no | back, small italic | usage note |
 
-Furigana use Anki's format: the reading in square brackets right after the kanji, with a space before the kanji. nhgo rejects furigana that don't match the word or sentence (or a `sentenceWordForm` that isn't in the sentence) with an error the calling model can act on. Without `sentenceWordForm`, the word itself (or its alternative spelling) is highlighted when it appears unchanged.
+Furigana use Anki's format: the reading in square brackets right after the kanji, with a space before the kanji. nhgo rejects furigana that don't match the word or sentence (or a `sentenceWordForm` that isn't in the sentence) with an error the calling model can act on. Without `sentenceWordForm`, the word itself (or its alternative spelling) is highlighted when it appears unchanged. When the word is part of a longer kanji group in `sentenceFurigana` (宿泊 in 宿泊料[しゅくはくりょう]), nhgo splits the group's reading using `wordFurigana`, so the right reading sits over the bold word. If the reading can't be split, for example because of a sound change like 一本[いっぽん] for 本[ほん], the whole group is bolded.
 
 Requires Anki to be running with the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on (listening on `127.0.0.1:8765`). nhgo creates the "nhgo" note type on first use and re-applies its templates and CSS (defined in `src/modules/anki.ts`) once per server start, so there is nothing to set up in Anki. The AnkiConnect URL can be overridden with `ANKI_CONNECT_URL`.
 
@@ -52,6 +52,12 @@ npm run build
 ```
 
 The build compiles `src/` to `build/`.
+
+Run the tests with:
+
+```sh
+npm test
+```
 
 ## Usage
 
@@ -113,6 +119,7 @@ src/
   server.ts   # Builds the MCP server and registers the tools
   modules/
     jisho.ts  # Jisho API client
+    furigana.ts  # Parses Anki furigana text and highlights the studied word in it
     anki.ts   # AnkiConnect client, the "nhgo" note type (templates + CSS) and Anki helpers
 ```
 
