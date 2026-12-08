@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc",
     "http": "tsx src/http.ts",
-    "test": "node --import tsx --test src/modules/*.test.ts"
+    "test": "node --import tsx --test src/*.test.ts src/modules/*.test.ts"
   },
   "keywords": [],
   "author": "",
