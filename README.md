@@ -86,17 +86,46 @@ Start the HTTP server (no build needed, it uses `tsx`):
 npm run http
 ```
 
-It listens on `http://127.0.0.1:3000/mcp` (localhost only). Set `PORT` to change the port:
+It listens on `http://127.0.0.1:3000/mcp` (localhost only). Set `PORT` to change the port and `HOST` to change the bind address:
 
 ```sh
 PORT=8080 npm run http
 ```
 
-The server is stateless: each `POST /mcp` request gets its own server and transport instance. Connect a client to it, for example:
+The server is stateless: each `POST /mcp` request gets its own server and transport instance. `GET` and `DELETE` on `/mcp` return `405 Method Not Allowed`, since there is no SSE stream or session. Connect a client to it, for example:
 
 ```sh
 claude mcp add --transport http nhgo http://127.0.0.1:3000/mcp
 ```
+
+### Docker with Cloudflare Tunnel
+
+`docker-compose.yml` runs two containers: `nhgo` (the HTTP server, built from the `Dockerfile`) and `cloudflared`, which connects to a Cloudflare Tunnel and forwards public traffic to `http://nhgo:3000`. No port is opened to your network; the only published port is `127.0.0.1:3000` on the host, for local testing.
+
+1. Create a tunnel in Cloudflare Zero Trust and copy its token.
+2. In the Cloudflare tunnel settings, add a public hostname whose service is `http://nhgo:3000`.
+3. Copy `.env.example` to `.env` and set `TUNNEL_TOKEN` and `MCP_AUTH_TOKEN`.
+4. Start it:
+
+   ```sh
+   docker compose up -d --build
+   ```
+
+5. Check it locally: `curl -i http://127.0.0.1:3000/mcp` should return `405`.
+
+Set `MCP_AUTH_TOKEN` before exposing the hostname, so the endpoint isn't open to anyone who finds the URL.
+
+#### Anki
+
+The container reaches AnkiConnect on the Docker host through `host.docker.internal` (mapped to the host by `extra_hosts`). Override it with `ANKI_CONNECT_URL` in `.env`.
+
+AnkiConnect only listens on `127.0.0.1` by default, which the container can't reach. In Anki, open Tools > Add-ons > AnkiConnect > Config and set:
+
+```json
+"webBindAddress": "0.0.0.0"
+```
+
+Then restart Anki. This makes AnkiConnect reachable from your local network too, so keep port `8765` closed in the host firewall to anything but the Docker bridge (for example, `sudo ufw allow from 172.16.0.0/12 to any port 8765` followed by a deny rule for that port). nhgo calls AnkiConnect from the server, not a browser, so `webCorsOriginList` doesn't need changing.
 
 ### MCP Inspector
 
@@ -114,6 +143,9 @@ src/
   modules/
     jisho.ts  # Jisho API client
     anki.ts   # AnkiConnect client, the "nhgo" note type (templates + CSS) and Anki helpers
+Dockerfile          # Multi-stage image running build/http.js
+docker-compose.yml  # nhgo + cloudflared
+.env.example        # Settings for docker compose
 ```
 
 ## Notes
