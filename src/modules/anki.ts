@@ -210,6 +210,7 @@ export interface CardInput {
     emoji: string;
     wordFurigana: string;
     alternativeSpelling?: string;
+    sentenceWordForm?: string;
     translation: string;
     sentence?: string;
     sentenceFurigana?: string;
@@ -218,7 +219,7 @@ export interface CardInput {
 }
 
 export async function addCard(
-    { deck, japanese, emoji, wordFurigana, alternativeSpelling, translation, sentence, sentenceFurigana, sentenceTranslation, notes }: CardInput
+    { deck, japanese, emoji, wordFurigana, alternativeSpelling, translation, sentence, sentenceFurigana, sentenceWordForm, sentenceTranslation, notes }: CardInput
 ): Promise<number> {
     checkFurigana("wordFurigana", wordFurigana, "japanese", japanese);
     if (sentence) {
@@ -227,13 +228,18 @@ export async function addCard(
                 "repeat the sentence with the reading of every kanji in brackets, e.g. \"スポーツはあまり 好[す]きじゃありません。\"");
         }
         checkFurigana("sentenceFurigana", sentenceFurigana, "sentence", sentence);
+        if (sentenceWordForm && !sentence.includes(sentenceWordForm)) {
+            throw new Error(`sentenceWordForm "${sentenceWordForm}" does not appear in the sentence. ` +
+                "Give the word exactly as it is written there, e.g. \"行いました\" for 行う.");
+        }
     }
     await ensureModel();
     await invoke("createDeck", { deck });
 
     const word = escapeHtml(japanese);
     const alt = alternativeSpelling ? escapeHtml(alternativeSpelling) : "";
-    const targets = [word, alt];
+    // Prefer the exact form used in the sentence (行いました for 行う), then the word itself.
+    const targets = [sentenceWordForm ? escapeHtml(sentenceWordForm) : "", word, alt];
     const plainSentence = sentence ? highlight(escapeHtml(sentence), targets) : "";
     const furiSentence = sentenceFurigana
         ? highlightFurigana(escapeHtml(sentenceFurigana), targets)
