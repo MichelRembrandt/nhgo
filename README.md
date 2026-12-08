@@ -1,6 +1,6 @@
 # nhgo
 
-A small [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that helps an MCP client such as Claude study Japanese kanji. It can break down kanji, look words up on Jisho, and add flashcards to Anki.
+A small [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that helps an MCP client such as Claude study Japanese. It looks words up on Jisho, adds nicely styled flashcards to Anki and manages your Anki notes and decks through AnkiConnect.
 
 It runs over stdio or Streamable HTTP and is written in TypeScript.
 
@@ -8,22 +8,36 @@ It runs over stdio or Streamable HTTP and is written in TypeScript.
 
 | Tool | Inputs | Description |
 | --- | --- | --- |
-| `breakdown` | `kanji` | Returns the prompt that starts a breakdown of the meaning and origin of the given kanji, enriched with Jisho data. |
 | `lookup` | `word` | Looks up a Japanese word on [Jisho](https://jisho.org) and returns the raw result as JSON. |
-| `add_to_anki` | `deck`, `japanese`, `emoji`, `reading`, `translation` | Adds a Basic card (front: Japanese, back: emoji, reading, translation) to an Anki deck, creating the deck if needed. |
-
-### `breakdown`
-
-`kanji` is a string of 1 to 5 characters.
-
-- With a single kanji, the prompt asks for the meanings of the parts that make up that kanji.
-- With several characters (a word), the prompt asks for the meaning of each kanji in the word and of the parts that make up those kanji.
-
-The tool only builds the prompt; the client's model does the actual breakdown. If Jisho can't be reached, the prompt tells the model to rely on its own knowledge.
+| `add_to_anki` | `deck`, `japanese`, `wordFurigana`, `emoji`, `translation`, optional `alternativeSpelling`, `sentence` + `sentenceFurigana` (required together), `sentenceWordForm`, `sentenceTranslation`, `notes` | Adds a card using nhgo's own dark "nhgo" note type (word + highlighted sentence on the front; meaning, furigana sentence, translation, emoji and note on the back). |
+| `list_decks` | | Lists decks with new / learning / due / total counts. |
+| `search_notes` | `query`, `limit` | Searches notes with Anki search syntax and returns ids, deck, tags and fields. |
+| `update_note` | `noteId`, `fields`, `tags` | Changes fields and/or replaces tags of a note. |
+| `delete_notes` | `noteIds` | Permanently deletes notes. |
+| `tag_notes` | `noteIds`, `add`, `remove` | Adds and/or removes tags. |
+| `move_notes` | `noteIds`, `deck` | Moves notes' cards to another deck. |
+| `suspend_notes` | `noteIds`, `suspend` | Suspends or unsuspends notes. |
+| `sync` | | Syncs the collection with AnkiWeb. |
 
 ### `add_to_anki`
 
-Requires Anki to be running with the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on (listening on `127.0.0.1:8765`). Duplicate cards within a deck are rejected.
+| Input | Required | Shown | Example |
+| --- | --- | --- | --- |
+| `deck` | yes | | `Japanese` (created if missing) |
+| `japanese` | yes | front, large | `行う` |
+| `wordFurigana` | yes | back, word with readings | `行[おこな]う` |
+| `emoji` | yes | back, as picture | `🎍` |
+| `translation` | yes | back | `to carry out, to hold` |
+| `alternativeSpelling` | no | back, small under the word | `余り` for あまり |
+| `sentence` | no | front | `式を行いました。` |
+| `sentenceFurigana` | with `sentence` | back | `式[しき]を 行[おこな]いました。` |
+| `sentenceWordForm` | when the word is conjugated in the sentence | highlights the word in blue | `行いました` |
+| `sentenceTranslation` | with `sentence` | back | `We held the ceremony.` |
+| `notes` | no | back, small italic | usage note |
+
+Furigana use Anki's format: the reading in square brackets right after the kanji, with a space before the kanji. nhgo rejects furigana that don't match the word or sentence (or a `sentenceWordForm` that isn't in the sentence) with an error the calling model can act on. Without `sentenceWordForm`, the word itself (or its alternative spelling) is highlighted when it appears unchanged. When the word is part of a longer kanji group in `sentenceFurigana` (宿泊 in 宿泊料[しゅくはくりょう]), nhgo splits the group's reading using `wordFurigana`, so the right reading sits over the bold word. If the reading can't be split, for example because of a sound change like 一本[いっぽん] for 本[ほん], the whole group is bolded.
+
+Requires Anki to be running with the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on (listening on `127.0.0.1:8765`). nhgo creates the "nhgo" note type on first use and re-applies its templates and CSS (defined in `src/modules/anki.ts`) once per server start, so there is nothing to set up in Anki. The AnkiConnect URL can be overridden with `ANKI_CONNECT_URL`.
 
 ## Requirements
 
@@ -38,6 +52,12 @@ npm run build
 ```
 
 The build compiles `src/` to `build/`.
+
+Run the tests with:
+
+```sh
+npm test
+```
 
 ## Usage
 
@@ -129,11 +149,16 @@ src/
   app.ts      # Express app and routes for the HTTP transport
   auth.ts     # MCP_AUTH_TOKEN check (path segment or bearer header)
   server.ts   # Builds the MCP server and registers the tools
-  nhgo.ts     # Builds the kanji breakdown prompt
-  jisho.ts    # Jisho API client
-  anki.ts     # AnkiConnect client
+  modules/
+    jisho.ts  # Jisho API client
+    furigana.ts  # Parses Anki furigana text and highlights the studied word in it
+    anki.ts   # AnkiConnect client, the "nhgo" note type (templates + CSS) and Anki helpers
 ```
 
 ## Notes
 
 - Logging goes to stderr, since stdout is reserved for the MCP protocol in stdio mode.
+
+## Credits
+
+Emoji pictures on Anki cards are [OpenMoji](https://openmoji.org) graphics, the open-source emoji and icon project, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). nhgo has AnkiConnect download them from jsDelivr into Anki's media folder (as `nhgo-openmoji-*.svg`); if a download fails, the native emoji is used.

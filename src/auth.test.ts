@@ -2,8 +2,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createApp } from "../src/app.js";
-import { readAuthToken, tokensMatch, MIN_TOKEN_LENGTH } from "../src/auth.js";
+import { createApp } from "./app.js";
+import { readAuthToken, tokensMatch, MIN_TOKEN_LENGTH } from "./auth.js";
 
 const TOKEN = "a".repeat(MIN_TOKEN_LENGTH);
 const INIT = {
