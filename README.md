@@ -10,7 +10,15 @@ It runs over stdio or Streamable HTTP and is written in TypeScript.
 | --- | --- | --- |
 | `breakdown` | `kanji` | Returns the prompt that starts a breakdown of the meaning and origin of the given kanji, enriched with Jisho data. |
 | `lookup` | `word` | Looks up a Japanese word on [Jisho](https://jisho.org) and returns the raw result as JSON. |
-| `add_to_anki` | `deck`, `japanese`, `emoji`, `reading`, `translation` | Adds a Basic card (front: Japanese, back: emoji, reading, translation) to an Anki deck, creating the deck if needed. |
+| `add_to_anki` | `deck`, `japanese`, `wordFurigana`, `emoji`, `translation`, optional `alternativeSpelling`, `sentence` + `sentenceFurigana` (required together), `sentenceTranslation`, `notes` | Adds a card using nhgo's own dark "nhgo" note type (word + highlighted sentence on the front; meaning, furigana sentence, translation, emoji and note on the back). |
+| `list_decks` | | Lists decks with new / learning / due / total counts. |
+| `search_notes` | `query`, `limit` | Searches notes with Anki search syntax and returns ids, deck, tags and fields. |
+| `update_note` | `noteId`, `fields`, `tags` | Changes fields and/or replaces tags of a note. |
+| `delete_notes` | `noteIds` | Permanently deletes notes. |
+| `tag_notes` | `noteIds`, `add`, `remove` | Adds and/or removes tags. |
+| `move_notes` | `noteIds`, `deck` | Moves notes' cards to another deck. |
+| `suspend_notes` | `noteIds`, `suspend` | Suspends or unsuspends notes. |
+| `sync` | | Syncs the collection with AnkiWeb. |
 
 ### `breakdown`
 
@@ -23,7 +31,7 @@ The tool only builds the prompt; the client's model does the actual breakdown. I
 
 ### `add_to_anki`
 
-Requires Anki to be running with the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on (listening on `127.0.0.1:8765` by default; set `ANKI_CONNECT_URL` to use another address). Duplicate cards within a deck are rejected.
+Requires Anki to be running with the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on (listening on `127.0.0.1:8765`). nhgo creates the "nhgo" note type on first use and re-applies its templates and CSS (defined in `src/modules/anki.ts`) once per server start, so there is nothing to set up in Anki. The AnkiConnect URL can be overridden with `ANKI_CONNECT_URL`.
 
 ## Requirements
 
@@ -135,3 +143,7 @@ docker-compose.yml  # nhgo + cloudflared
 ## Notes
 
 - Logging goes to stderr, since stdout is reserved for the MCP protocol in stdio mode.
+
+## Credits
+
+Emoji pictures on Anki cards are [OpenMoji](https://openmoji.org) graphics, the open-source emoji and icon project, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). nhgo has AnkiConnect download them from jsDelivr into Anki's media folder (as `nhgo-openmoji-*.svg`); if a download fails, the native emoji is used.
