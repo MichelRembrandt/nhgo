@@ -17,6 +17,7 @@ It runs over stdio or Streamable HTTP and is written in TypeScript.
 | `tag_notes` | `noteIds`, `add`, `remove` | Adds and/or removes tags. |
 | `move_notes` | `noteIds`, `deck` | Moves notes' cards to another deck. |
 | `suspend_notes` | `noteIds`, `suspend` | Suspends or unsuspends notes. |
+| `refresh_pictures` | `query` | Rebuilds the emoji picture on existing nhgo cards with embedded OpenMoji images (repairs pictures that show as missing on another device). |
 | `sync` | | Syncs the collection with AnkiWeb. |
 
 ### `add_to_anki`
@@ -129,4 +130,4 @@ src/
 
 ## Credits
 
-Emoji pictures on Anki cards are [OpenMoji](https://openmoji.org) graphics, the open-source emoji and icon project, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). nhgo has AnkiConnect download them from jsDelivr into Anki's media folder (as `nhgo-openmoji-*.svg`); if a download fails, the native emoji is used.
+Emoji pictures on Anki cards are [OpenMoji](https://openmoji.org) graphics, the open-source emoji and icon project, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). nhgo downloads them from jsDelivr and embeds each SVG in the card's Picture field (as a `data:` URI), so no media file has to sync to your phone; if a download fails, the native emoji is used.

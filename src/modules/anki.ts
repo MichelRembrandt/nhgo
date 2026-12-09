@@ -147,12 +147,14 @@ function checkFurigana(furiganaName: string, furigana: string, plainName: string
 
 // ---------------------------------------------------------------------------
 // Emoji pictures: each emoji is swapped for a flat OpenMoji colour SVG
-// (CC BY-SA 4.0, https://openmoji.org) stored in Anki's media folder, so it
-// looks the same on every device and works offline. Anki downloads the file
-// itself; if that fails the native emoji is kept.
+// (CC BY-SA 4.0, https://openmoji.org). The SVG is embedded in the field as a
+// data: URI rather than stored as a media file, so it shows on every device
+// (AnkiMobile, AnkiDroid) without depending on media sync. If it can't be
+// downloaded, the native emoji is kept.
 // ---------------------------------------------------------------------------
 
 const OPENMOJI_BASE = "https://cdn.jsdelivr.net/npm/openmoji@15/color/svg/";
+const MAX_SVG_BYTES = 64 * 1024;
 
 const hexCodes = (s: string) => [...s].map((c) => c.codePointAt(0)!.toString(16).toUpperCase()).join("-");
 
@@ -161,19 +163,36 @@ function openmojiCandidates(emoji: string): string[] {
     return [...new Set([hexCodes(emoji), hexCodes(emoji.replace(/\ufe0f/g, ""))])];
 }
 
+const svgCache = new Map<string, Promise<string | undefined>>();
+
+/** The OpenMoji SVG for an emoji as a base64 data: URI, or undefined if it isn't available. */
+function openmojiDataUri(emoji: string): Promise<string | undefined> {
+    let cached = svgCache.get(emoji);
+    if (!cached) {
+        cached = (async () => {
+            for (const code of openmojiCandidates(emoji)) {
+                try {
+                    const res = await fetch(`${OPENMOJI_BASE}${code}.svg`, { signal: AbortSignal.timeout(10_000) });
+                    if (!res.ok) continue;
+                    const svg = Buffer.from(await res.arrayBuffer());
+                    if (svg.length > MAX_SVG_BYTES || !svg.toString("utf8", 0, 200).includes("<svg")) continue;
+                    return `data:image/svg+xml;base64,${svg.toString("base64")}`;
+                } catch {
+                    // network error: try the next spelling
+                }
+            }
+            return undefined;
+        })();
+        svgCache.set(emoji, cached);
+        cached.then((uri) => { if (!uri) svgCache.delete(emoji); }); // retry failures next time
+    }
+    return cached;
+}
+
 async function emojiImage(emoji: string): Promise<string> {
     if (!/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(emoji)) return escapeHtml(emoji);
-    for (const code of openmojiCandidates(emoji)) {
-        const filename = `nhgo-openmoji-${code}.svg`;
-        try {
-            const stored = await invoke<string | false>("retrieveMediaFile", { filename });
-            if (!stored) await invoke("storeMediaFile", { filename, url: `${OPENMOJI_BASE}${code}.svg` });
-            return `<img class="emoji" src="${filename}" alt="${escapeHtml(emoji)}">`;
-        } catch {
-            // try the next spelling, then fall back to the native emoji
-        }
-    }
-    return escapeHtml(emoji);
+    const uri = await openmojiDataUri(emoji);
+    return uri ? `<img class="emoji" src="${uri}" alt="${escapeHtml(emoji)}">` : escapeHtml(emoji);
 }
 
 async function pictureField(emojis: string): Promise<string> {
@@ -181,6 +200,44 @@ async function pictureField(emojis: string): Promise<string> {
         .map((g) => g.segment)
         .filter((g) => g.trim());
     return (await Promise.all(graphemes.map(emojiImage))).join("");
+}
+
+const unescapeHtml = (s: string) =>
+    s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+
+/** Emoji text back from a Picture field: images become their alt text, other tags are dropped. */
+export function emojisFromPicture(field: string): string {
+    return unescapeHtml(
+        field
+            .replace(/<img\b[^>]*\balt="([^"]*)"[^>]*>/gi, "$1")
+            .replace(/<[^>]*>/g, "")
+    ).trim();
+}
+
+/**
+ * Rebuilds the Picture field of nhgo notes from the emoji they hold, embedding the
+ * OpenMoji SVGs. Repairs cards whose picture pointed at a media file (nhgo-openmoji-*.svg)
+ * that didn't reach another device, and upgrades native emoji when the download works now.
+ */
+export async function refreshPictures(query: string) {
+    const ids = await invoke<number[]>("findNotes", { query: `note:${MODEL_NAME} (${query})` });
+    let updated = 0;
+    let unchanged = 0;
+    const failed: number[] = [];
+    for (const note of await notesInfo(ids)) {
+        const current = note.fields["Picture"]?.value ?? "";
+        const emojis = emojisFromPicture(current);
+        if (!emojis) { unchanged++; continue; }
+        const picture = await pictureField(emojis);
+        if (picture === current) { unchanged++; continue; }
+        try {
+            await invoke("updateNoteFields", { note: { id: note.noteId, fields: { Picture: picture } } });
+            updated++;
+        } catch {
+            failed.push(note.noteId);
+        }
+    }
+    return { matched: ids.length, updated, unchanged, failed };
 }
 
 // ---------------------------------------------------------------------------
