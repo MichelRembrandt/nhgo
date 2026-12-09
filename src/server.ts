@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { fetchJisho } from './modules/jisho.js';
 import {
-    addCard, listDecks, searchNotes, updateNote, deleteNotes, tagNotes, moveNotes, setSuspended, sync, MODEL_FIELDS
+    addCard, refreshPictures, listDecks, searchNotes, updateNote, deleteNotes, tagNotes, moveNotes, setSuspended, sync, MODEL_FIELDS
 } from './modules/anki.js';
 
 const text = (text: string) => ({ content: [{ type: "text" as const, text }] });
@@ -192,6 +192,20 @@ export function buildServer() {
             await setSuspended(noteIds, suspend);
             return text(`${suspend ? 'Suspended' : 'Unsuspended'} ${noteIds.length} note(s)`);
         }
+    );
+
+    server.registerTool(
+        'refresh_pictures',
+        {
+            title: 'Refresh card pictures',
+            description: 'Rebuild the emoji picture on existing nhgo cards with embedded OpenMoji images. ' +
+                'Use it to repair cards whose picture shows as missing on another device, or to upgrade cards that show a plain emoji.',
+            inputSchema: {
+                query: z.string().min(1).max(200).default('deck:*')
+                    .describe('Anki search to limit which nhgo notes are refreshed, e.g. "deck:Japanese" or "added:7". Defaults to all')
+            }
+        },
+        async ({ query }) => json(await refreshPictures(query))
     );
 
     server.registerTool(
